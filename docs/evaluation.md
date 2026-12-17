@@ -34,6 +34,9 @@ Other evaluation prompts for a disposable checkout
 
 ## Observations from the initial Windows trial
 
+- In a synthetic rollout review, the release skill flagged differing staging and production artifacts and a production sample without the affected input. It withheld a success verdict. No live telemetry was accessed.
+- [Review tests](../test/review.test.mjs) cover failed and incomplete CI snapshots and a correction supplied for an exact SHA. The fixture deliberately passes a weak smoke check before the correction. A separate verifier catches the bug and confirms the corrected behavior. A repeat request for the old SHA is rejected.
+
 - In a pair of fresh agent sessions, both the control and the work-skill agent reproduced the failure, committed tests and left handoffs. The skill session recorded four failing preservation examples. A new session completed that branch, with five tests and the smoke check passing.
 - The review skill independently rejected a trimming implementation and reproduced data loss on padded and all-space references.
 - In a read-only planning trial, the agent checked the checkpoint against Git and declined to recommend a speculative rewrite. A separate description-only routing exercise selected each skill for its intended example and skipped all four for a README typo. This does not measure automatic activation in a specific client.

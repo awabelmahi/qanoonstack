@@ -19,3 +19,15 @@ Git push and PR creation are separate operations. If the network fails, inspect 
 
 Run `patchbaton checks 88` for **pull request 88**. Compare the head and base SHAs, review decision and check results with branch rules. Empty checks and missing review decisions provide no approval. The summary is a snapshot, not a complete policy engine. Keep merge protections, deployment gates and production monitoring in the host system. Record the PR link and any follow-up on the issue, then retire the ready label. The adapter does not merge, deploy, or update Project fields.
 
+The JSON includes `assessment.outcome`. Failed checks, a stale candidate or requested changes yield `attention`. Missing evidence, pending checks, skipped jobs or no matching local record yield `incomplete`. Both exit nonzero. Only `observed-pass` exits zero. It covers reported checks and approval at that moment. It cannot certify branch rules or predict a future merge group.
+
+## Respond to a finding
+
+Use the full candidate SHA from the review. Confirm that the finding belongs to this task and the command can spend another local attempt budget. Pipe a concise, reviewed correction into the CLI. Replace the example SHA with your own.
+
+```sh
+echo "Preserve spaces in shipment references. Include a padded reference in the test." | patchbaton revise 7 0123456789012345678901234567890123456789
+```
+
+This also works with a local queue. It requires the original verified candidate, current base, unchanged issue and matching command configuration. The worker receives the correction in its feedback field. The new commit must pass the configured verifier. Repeat independent review and inspect the diff before proposing the new head. An old SHA cannot replay the correction on the new candidate. The CLI never sends raw PR comments to a worker automatically.
+

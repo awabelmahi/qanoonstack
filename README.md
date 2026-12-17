@@ -19,7 +19,7 @@ The demo runs in a temporary repository. It needs no account, network connection
 If you downloaded the CLI archive, use its absolute path instead of cloning the repository.
 
 ```sh
-npx --offline --yes --package="/absolute/path/to/patchbaton-0.1.0.tgz" patchbaton demo
+npx --offline --yes --package="/absolute/path/to/patchbaton-0.2.0.tgz" patchbaton demo
 ```
 
 ## Bring the skills to your project
@@ -43,7 +43,7 @@ Open a new session and try one of these prompts with your own issue numbers.
 
 ## Run a queue
 
-Use the CLI directly from the checkout with `node /path/to/patchbaton/bin/patchbaton.mjs`, or run `npm pack` there and install the resulting archive in a separate tools directory with `npm install --prefix ./tools /path/to/patchbaton-0.1.0.tgz`. The executable is in `tools/node_modules/.bin`. The examples below assume it’s on your PATH.
+Use the CLI directly from the checkout with `node /path/to/patchbaton/bin/patchbaton.mjs`, or run `npm pack` there and install the resulting archive in a separate tools directory with `npm install --prefix ./tools /path/to/patchbaton-0.2.0.tgz`. The executable is in `tools/node_modules/.bin`. The examples below assume it’s on your PATH.
 
 In a **trusted** project with a committed baseline, preview the local settings and create them.
 
@@ -61,6 +61,8 @@ patchbaton handoff 42
 ```
 
 Run `patchbaton watch` to keep polling. Run `patchbaton status` from another terminal to compare records with live work. A local pass applies to one candidate. Review it before explicitly running `patchbaton propose 42` to push the branch and open or reuse a PR. Use `patchbaton checks 57` with the resulting PR number to inspect integration signals.
+
+If a reviewer catches a bug, [send a correction to that exact commit](docs/github.md#respond-to-a-finding). The runner checks the new patch locally and leaves publication to you.
 
 **Trust boundary.** Workers and verifiers execute with the host account’s privileges. A worktree isolates files, not processes. Use a disposable, restricted machine for untrusted work. The runner never schedules merges or deployments. [Read the operating limits](SECURITY.md).
 

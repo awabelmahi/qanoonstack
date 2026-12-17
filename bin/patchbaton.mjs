@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { defaults, init, jsonFile, locations, queue, reconcile, validate } from '../lib/queue.mjs'
 import { run, status } from '../lib/runner.mjs'
 import { propose, checks } from '../lib/github.mjs'
+import { assessment, readFeedback } from '../lib/review.mjs'
 
 const help = `Patchbaton · Run from a trusted Git checkout
 
@@ -13,8 +14,9 @@ const help = `Patchbaton · Run from a trusted Git checkout
   watch            Poll with startup settings until interrupted or cycles reached
   status           Check records against the local checkout and live queue
   handoff <issue>  Print a Markdown checkpoint for review
+  revise <issue> <sha>  Apply reviewed feedback from stdin and verify locally
   propose <issue>  Push a verified branch and open or reuse its GitHub PR
-  checks <pr>      Read the current GitHub review and check results
+  checks <pr>      Compare GitHub review and CI signals with local evidence
   demo             Run the offline example in a new temporary repository
 
 Only propose publishes. Worker and verification commands run with your access.`
@@ -48,22 +50,37 @@ function handoff(record) {
 
 async function main([action, arg, ...extra]) {
   if (!action || ['help', '--help', '-h'].includes(action)) return console.log(help)
-  if (extra.length || (arg && !['init', 'run', 'handoff', 'propose', 'checks'].includes(action)))
+  if (action === 'revise') {
+    if (extra.length !== 1 || !/^[a-f0-9]{40}$|^[a-f0-9]{64}$/.test(extra[0]))
+      throw Error('Provide the full reviewed SHA')
+  } else if (
+    extra.length ||
+    (arg && !['init', 'run', 'handoff', 'propose', 'checks'].includes(action))
+  )
     throw Error(help)
   if (action === 'demo') return import('../examples/demo.mjs')
-  if (!['init', 'queue', 'status', 'run', 'watch', 'handoff', 'propose', 'checks'].includes(action))
+  if (
+    !['init', 'queue', 'status', 'run', 'watch', 'handoff', 'propose', 'checks', 'revise'].includes(
+      action,
+    )
+  )
     throw Error(help)
   const paths = locations()
   if (action === 'init') {
     if (arg && arg !== '--apply') throw Error(help)
     return print(await init(paths, arg === '--apply'))
   }
-  const needsId = (action === 'run' && arg) || ['checks', 'handoff', 'propose'].includes(action)
+  const needsId =
+    (action === 'run' && arg) || ['checks', 'handoff', 'propose', 'revise'].includes(action)
   const id = needsId ? number(arg) : null
   const config = validate(
     { ...defaults, ...(await jsonFile(paths.file)) },
-    ['run', 'watch', 'propose'].includes(action),
+    ['run', 'watch', 'propose', 'revise'].includes(action),
   )
+  // Only the explicit CLI command can submit feedback, never a stored config.
+  delete config.review
+  if (action === 'revise')
+    config.review = { head: extra[0], text: await readFeedback(process.stdin) }
   if (config.worker[0] === '@codex') {
     config.worker = [
       process.execPath,
@@ -73,7 +90,13 @@ async function main([action, arg, ...extra]) {
   }
   if (['propose', 'checks'].includes(action) && !config.repo)
     throw Error('Configure a GitHub repo first')
-  if (action === 'checks') return print(await checks(paths.root, config, id))
+  if (action === 'checks') {
+    const pr = await checks(paths.root, config, id)
+    const records = reconcile(await status(paths.root, config), await queue(paths, config))
+    const report = assessment(pr, records, config.target)
+    if (report.outcome !== 'observed-pass') process.exitCode = 1
+    return print({ ...pr, assessment: report })
+  }
   if (action === 'queue') return print(await queue(paths, config))
   if (['status', 'handoff', 'propose'].includes(action)) {
     const records = reconcile(await status(paths.root, config), await queue(paths, config))

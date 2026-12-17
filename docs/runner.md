@@ -66,6 +66,8 @@ On failure the next attempt in the same batch receives a diagnostic and up to th
 
 ## Inspect and recover
 
+Before integrating a candidate, remove its row from the local queue or retire its GitHub ready label. Existing records and branches stay available. The runner detects a candidate commit already in the base history and reports it as stale instead of starting another worker. Squash merges and cherry-picks may change the commit ID. Always retire completed work explicitly.
+
 - `patchbaton run 14` takes one snapshot. `patchbaton status` shows the recorded revision, branch, workspace, state, attempts and timestamp. `patchbaton handoff 14` prints a checkpoint for a reviewer.
 - Records live in `patchbaton/14.json` under the common Git directory. Branch `patchbaton/14` stays checked out in a sibling named `<primary-checkout>.patchbaton/14`. Keep the checkout and its name stable. Use a separate clone for a different queue. Never reuse an issue ID for unrelated work.
 - A verified result applies to one task revision, clean worktree, commit, resolved base and pair of command arrays. A changed verifier rechecks a committed candidate. If you replace a tool in place, change its command arguments too, for example by passing a new version to a wrapper. The runner cannot detect changes inside external tools.

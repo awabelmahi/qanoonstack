@@ -1,6 +1,6 @@
 {
   "name": "patchbaton",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Run bounded coding jobs in Git worktrees and hand off verified changes.",
   "license": "MIT",
   "type": "module",

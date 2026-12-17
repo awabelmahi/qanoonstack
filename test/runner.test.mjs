@@ -61,6 +61,20 @@ test('behavioral feedback repairs a wrong patch, then a fresh invocation resumes
   assert.equal((await run(root, [task], config))[0].state, 'stale')
 })
 
+test('an integrated candidate left in the queue does not trigger more commits', async (t) => {
+  const root = repo(t)
+  const [r] = await run(root, [task], { worker, verify: pass })
+  assert.equal(r.state, 'verified')
+  git(root, 'merge', '--ff-only', r.branch)
+  for (let i = 0; i < 2; i++) {
+    const [next] = await run(root, [task], { worker, verify: pass })
+    assert.equal(next.state, 'stale')
+    assert.match(next.reason, /Retire/)
+    assert.equal(git(root, 'rev-parse', r.branch), r.head)
+    git(root, 'commit', '--allow-empty', '-m', 'advance')
+  }
+})
+
 test('two jobs run independently, a competing dispatcher sees busy and blocked tasks do not start', async (t) => {
   const root = repo(t)
   const tasks = [task, { ...task, id: 22 }, { ...task, id: 23, blocked: true }]
