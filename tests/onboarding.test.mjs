@@ -5,7 +5,7 @@ import {
   mkdtempSync,
   writeFileSync,
   renameSync,
-  realpathSync,
+  statSync,
   symlinkSync,
   readFileSync,
   existsSync,
@@ -79,7 +79,11 @@ test('old queues keep settings, label, branch, worktree and ownership across res
   const [result] = JSON.parse(call('run', '42')).results
   assert.equal(result.branch, 'patchbaton/42')
   // Windows can expose TEMP via its short name while Git reports a full path.
-  assert.equal(realpathSync(result.workspace), realpathSync(join(root + '.patchbaton', '42')))
+  const identity = (path) => {
+    const { dev, ino } = statSync(path, { bigint: true })
+    return [dev, ino]
+  }
+  assert.deepEqual(identity(result.workspace), identity(join(root + '.patchbaton', '42')))
   assert.equal(result.state, 'verified')
   assert.equal(JSON.parse(call('run')).results[0].head, result.head)
   assert.ok(!existsSync(next))
