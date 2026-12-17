@@ -16,6 +16,12 @@ A shipment label loses its leading zeros. The smoke test passes. A scripted work
 
 The demo runs in a temporary repository. It needs no account, network connection or model. [Read the check](examples/verify.mjs).
 
+If you downloaded the CLI archive, use its absolute path instead of cloning the repository.
+
+```sh
+npx --offline --yes --package="/absolute/path/to/patchbaton-0.1.0.tgz" patchbaton demo
+```
+
 ## Bring the skills to your project
 
 From the project you want to work on, replace the path with your Patchbaton checkout. Review any existing skills with the same names before installation.

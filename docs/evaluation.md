@@ -36,5 +36,6 @@ Other evaluation prompts for a disposable checkout
 
 - In a pair of fresh agent sessions, both the control and the work-skill agent reproduced the failure, committed tests and left handoffs. The skill session recorded four failing preservation examples. A new session completed that branch, with five tests and the smoke check passing.
 - The review skill independently rejected a trimming implementation and reproduced data loss on padded and all-space references.
+- In a read-only planning trial, the agent checked the checkpoint against Git and declined to recommend a speculative rewrite. A separate description-only routing exercise selected each skill for its intended example and skipped all four for a README typo. This does not measure automatic activation in a specific client.
 - A separate Codex CLI 0.178.0 run with GPT-6.3 Astra fixed the disposable task in one attempt. The external verifier passed. These are small functional trials. They do not establish a productivity or cost advantage.
 - Skills CLI installation and preservation were exercised separately. See [installation notes](skills.md). GitHub discovery and PR inspection were exercised read-only. The push, PR creation, hosted Actions matrix and production release were not exercised against a live target.
