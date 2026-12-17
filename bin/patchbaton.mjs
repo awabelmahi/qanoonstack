@@ -23,7 +23,7 @@ function print(value) {
   console.log(JSON.stringify(value))
 }
 function number(value) {
-  if (!/^[1-9]\\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw Error('Expected a positive number')
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw Error('Expected a positive number')
   return Number(value)
 }
 function handoff(record) {
