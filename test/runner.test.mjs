@@ -100,6 +100,7 @@ test('exhausted attempts stop, a changed verifier rechecks the candidate, an edi
   )
   rmSync(dirty)
   const [revised] = await run(root, [{ ...task, revision: 'b' }], { worker, verify: pass })
+  assert.equal(revised.state, 'verified', revised.reason)
   assert.notEqual(revised.head, checked.head)
 })
 
