@@ -5,20 +5,20 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = (name) => fileURLToPath(new URL(name, import.meta.url))
-export const cli = here('../bin/patchbaton.mjs')
+export const cli = here('../bin/qanoonstack.mjs')
 export const task = {
   id: 42,
   title: 'Preserve shipment reference strings',
   body: 'In label.mjs, label(ref) must preserve a nonempty string exactly, including leading zeros and spaces. Keep rejecting non-string or empty input. Export the same API.',
 }
 export function fixture() {
-  const home = mkdtempSync(join(tmpdir(), 'patchbaton-example-'))
+  const home = mkdtempSync(join(tmpdir(), 'qanoonstack-example-'))
   const root = join(home, 'shop')
   mkdirSync(root)
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
   git('init', '-b', 'trunk')
   git('config', 'core.autocrlf', 'false')
-  git('config', 'user.name', 'Patchbaton Example')
+  git('config', 'user.name', 'QanoonStack Example')
   git('config', 'user.email', 'demo@example.invalid')
   git('config', 'commit.gpgsign', 'false')
   writeFileSync(

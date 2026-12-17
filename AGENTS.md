@@ -1,6 +1,6 @@
-# Patchbaton
+# QanoonStack
 
-The CLI lives in bin/ and lib/. The skills are independent packages in skills/.
+The CLI lives in bin/ and packages/runner/. The skills are independent packages in skills/.
 See docs/design.md for ownership boundaries and docs/evaluation.md for behavioral trials.
 
 Use npm test for offline checks. Run npm run demo when changing the first-run flow.

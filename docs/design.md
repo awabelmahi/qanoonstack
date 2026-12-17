@@ -1,33 +1,46 @@
-# Engineering decisions
+# How QanoonStack works
 
-## Who owns each fact?
+An issue describes the requested change. A commit shows what changed. A check establishes which behavior passed on that commit. QanoonStack connects these records so a new session can pick up the work without replaying a conversation.
 
-| Question | Authority | What Patchbaton does |
-| --- | --- | --- |
-| What outcome is wanted? | Current issue title and body, or a local task | Hash the contract. Changed text invalidates old evidence. |
-| What can start? | Maintainer label and open blockers | Skip unknown dependencies. The planning skill considers milestones, Projects and existing ownership. |
-| Who is executing? | Local per-issue lock and checkout | One claim in a clone. Keep machine queues disjoint. |
-| What changed? | Git base and head | Preserve the worktree and expose the exact pair for review. |
-| What passed? | Local command record, then independent CI at the candidate revision | Recheck freshness. No local record grants merge approval. |
-| Did the release work? | Deployment and runtime evidence | The release skill compares a real scenario with the intended result. |
+The [skills](skills.md) give an agent focused guidance for a task. The [runner](runner.md) is a separate local process that schedules work and enforces retry limits. You can use either independently.
 
-A board can display progress but it cannot tell whether a process is alive. A single issue checkpoint can cross machines if the linked commits are available. The scheduler’s lock and restart journal stay local. If a requirement changes in a comment, reflect it in the issue body before retrying.
+## State
 
-## Why these components
+| Question | Where to look |
+| --- | --- |
+| What did we agree to build? | The current issue title and body or the local task |
+| What goes first? | Project priorities, milestones and dependency links |
+| Can this job start? | Ready label and open blockers, or the local hold flag |
+| Who owns the worktree? | The per-issue lock and local run record |
+| What did the worker change? | Git base, branch and candidate commit |
+| What passed? | The candidate’s local check, CI and independent review |
+| Did users get the fix? | The deployed artifact and runtime evidence |
 
-- [OpenAI Symphony](https://github.com/openai/symphony/blob/main/SPEC.md) separates tracker state, scheduling, retries and reconciliation. We adopted that separation with a GitHub adapter and local filesystem claims. There is no distributed lease or hosted service. [Cursor’s coordination experiments](https://cursor.com/blog/scaling-agents) describe contention in a shared work file. Claims here are per issue. [Google’s multi-agent study](https://research.google/blog/towards-a-science-of-scaling-agent-systems-when-and-why-agent-systems-work/) found task-dependent gains. Start at one worker and parallelize independent contracts.
-- [Astra prompting guidance](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices) favors clear acceptance and decision boundaries. [OpenAI’s skill guidance](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra) and [Vercel’s Next.js evaluation](https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals) point to two distinct problems. Irrelevant procedures cost context, and useful skills can go undiscovered. Offer narrow explicit skills and an optional one-line pointer in the project's own instructions. The installer leaves the user's guide alone.
-- [Anthropic’s evaluation guide](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) emphasizes observable results. Our example uses an independent behavior check. [OpenAI’s Performance Factory](https://openai.com/index/how-openai-performance-factory-keeps-chatgpt-fast/) and [Google SRE](https://sre.google/workbook/canarying-releases/) inform the post-deployment check. [DORA](https://dora.dev/capabilities/continuous-integration/) motivates small integration batches. Keep target-specific CI and rollout policy in the host project.
-- [GitHub Agentic Workflows](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-github-agentic-workflows) shows how to constrain writes. In this CLI dispatch and proposal are separate commands. That separation is an interface, not an operating-system access control.
+Keep decisions that change acceptance criteria in the issue body. A comment or a board move alone cannot invalidate a local result. When handing work to another machine, share the commit and a current checkpoint through an approved channel. The scheduler’s journal and locks stay in the clone.
 
-## Reuse and alternatives
+## Execution
 
-Patchbaton uses the [Agent Skills format](https://agentskills.io/specification) and installs through [Vercel Skills](https://github.com/vercel-labs/skills). The runner invokes Git, GitHub CLI and optionally [Codex CLI](https://developers.openai.com/codex/noninteractive/). No vendor source or runtime npm dependencies are bundled.
+Each eligible job gets a Git worktree. The dispatcher claims the issue, passes its requirements to the worker and checks for a committed change. A failed check can return a diagnostic to the next attempt. A successful check leaves a candidate for review.
 
-For visual work, [agent-browser](https://github.com/vercel-labs/agent-browser) can capture equivalent states. [Before and After](https://github.com/vercel-labs/before-and-after) attaches existing media to a PR. It has a [separate license](https://github.com/vercel-labs/before-and-after/blob/main/LICENSE) and uploads may disclose private data. Neither is required or automatically invoked.
+One dispatcher controls concurrency in one clone. There is no distributed lock. Assign disjoint queues to different machines. A skill can help plan the split, but a prompt cannot keep a process alive after the host shuts down.
 
-[Vercel Workflow](https://github.com/vercel/workflow) provides durable orchestration for deployed apps. [Sandbox](https://vercel.com/docs/vercel-sandbox) provides isolated compute. [Agent Eval](https://github.com/vercel-labs/agent-eval) can run evaluations in sandboxes. [Board](https://vercel.com/blog/introducing-vercel-board) offers cross-tool communication. Those solve different deployment problems. A local Git workflow can operate without additional message stores, Docker or cloud accounts. Use isolated infrastructure when a trusted host is unavailable. This release does not provide managed cloud execution.
+## Verification
 
-## Scope of the result
+The runner compares the task revision, command arguments, worktree, head and base before reusing a result. It cannot detect an external tool replaced at the same path or a service whose behavior changed. Use a versioned acceptance command and independent CI for critical checks.
 
-Verification records identify the configured commands, not the contents of external tools, environment variables or remote services. Issue changes trigger new implementation attempts. A verifier-only command change rechecks a candidate first. Review findings can be supplied as a revised task body. A local checkpoint is not a substitute for CI. No process here merges, deploys, updates a board automatically, or has access to application telemetry without your existing tools.
+The [review workflow](github.md) ties each correction to the reviewed SHA. Pushing a candidate is explicit. QanoonStack does not merge or deploy. After release, the observation skill helps an agent compare the deployed version with the intended outcome using the monitoring access you provide.
+
+## Why these choices
+
+- [OpenAI Symphony](https://github.com/openai/symphony/blob/main/SPEC.md) separates task discovery, dispatch and recovery. [Cursor’s experience with contention](https://cursor.com/blog/scaling-agents) informed the choice of per-issue claims. [Google’s scaling research](https://research.google/blog/towards-a-science-of-scaling-agent-systems-when-and-why-agent-systems-work/) supports limiting parallel work to independent tasks.
+- [OpenAI’s prompting guidance](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices) favors explicit outcomes and decision boundaries. Its [skill guidance](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra) and [Vercel’s Next.js evaluation](https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals) informed the short entry points and explicit invocation examples.
+- [Anthropic’s evaluation guide](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) informed the independent behavior check in the demo. [DORA](https://dora.dev/capabilities/continuous-integration/) covers small integration batches. [OpenAI’s Performance Factory](https://openai.com/index/how-openai-performance-factory-keeps-chatgpt-fast/) and [Google SRE](https://sre.google/workbook/canarying-releases/) explain why verification continues after deployment.
+- [GitHub Agentic Workflows](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-github-agentic-workflows) separates read access from permitted writes. QanoonStack separates dispatch from publication in the CLI. Enforce actual permissions on the host and in GitHub.
+
+## Tools and integrations
+
+Skills follow the [Agent Skills specification](https://agentskills.io/specification) and install through [Vercel Skills](https://github.com/vercel-labs/skills). The CLI uses Git and optionally [GitHub CLI](https://cli.github.com/manual/) and [Codex CLI](https://developers.openai.com/codex/noninteractive/). It has no runtime npm dependencies.
+
+For visual evidence, [agent-browser](https://github.com/vercel-labs/agent-browser) can capture matching states. [Before and After](https://github.com/vercel-labs/before-and-after) attaches existing media to a PR. Check its [license](https://github.com/vercel-labs/before-and-after/blob/main/LICENSE) and redact private data before sharing.
+
+For deployments that need more infrastructure, consider [Workflow](https://github.com/vercel/workflow) for durable execution, [Sandbox](https://vercel.com/docs/vercel-sandbox) for isolation, [Agent Eval](https://github.com/vercel-labs/agent-eval) for sandboxed trials or [Board](https://vercel.com/blog/introducing-vercel-board) for cross-tool messaging. These services are optional and run separately.

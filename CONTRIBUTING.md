@@ -1,7 +1,25 @@
-# Contributing
+# Contribute to QanoonStack
 
-Use Git and Node.js 22.16 or later. The CLI has no runtime package dependencies. Run `npm test` from the checkout. The tests create disposable repositories and simulate GitHub writes. Run `npm run demo` for the same handoff a first-time user sees. Inspect `npm pack --dry-run` for packaging changes.
+Start with a developer task and a way to tell whether it succeeded. For a bug, include a small input that fails before the change and passes afterward.
 
-Describe the user-visible failure and the smallest scenario that distinguishes the fix from a plausible wrong result. Include the commands you ran and any environment you could not check. Preserve existing user files and keep public examples free of private paths or tracker data.
+## Check the change
 
-For skill changes, compare a task that should use the skill with a nearby one that should skip it. Follow [the trial guide](docs/evaluation.md). For runner changes, test interruption and replay as well as success. A fresh process must be able to reject stale evidence. Keep account-dependent tests separate and opt-in.
+Use Git and Node.js 22.16 or later. The CLI has no runtime package dependencies.
+
+```sh
+npm test
+npm run demo
+npm pack --dry-run
+```
+
+Tests use temporary repositories and simulate GitHub writes. The demo exercises the first-run experience without a model. Check the package contents for missing files or private data before submitting a packaging change.
+
+- **Skills** — Try one request that needs the skill and a nearby one that should skip it. Keep each skill’s resources inside its own directory.
+- **Runner** — Exercise interruptions, retries and stale results. A new process must preserve user files and reject obsolete evidence.
+- **Documentation** — Try the commands from a fresh checkout. Show the expected result and any permissions a developer needs.
+
+See [the evaluation guide](docs/evaluation.md) for repeatable trials. Keep account-dependent runs opt-in.
+
+## Open a pull request
+
+Describe the behavior change, include the commands and results, and identify any environment you could not test. Remove private paths and tracker data from examples. Use the [security reporting guidance](SECURITY.md) for sensitive findings.

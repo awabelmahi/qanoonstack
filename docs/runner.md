@@ -1,83 +1,122 @@
-# Running a local queue
+# Run one task in a Git worktree
 
-Use a trusted checkout with at least one commit. A running `watch` command owns its poll loop. Start it under your usual service manager if it should survive closing a terminal. Each cycle waits for the prior batch to finish. A job that becomes blocked mid-run can finish locally, but the CLI rechecks the queue before reporting the result. Stop the process for an immediate cancellation.
+Use the runner when you want a process to pick up work, run an agent, check its commit and retry a failed check. For a single interactive session, the [skills](skills.md) work on their own.
 
-## Give a worker one issue
+Start in a trusted Git checkout with at least one commit and a Git author configured. Use Git and Node.js 22.16 or later. The examples assume `qanoonstack` is on your PATH. From a source checkout, you can substitute `node /path/to/qanoonstack/bin/qanoonstack.mjs` for `qanoonstack`.
 
-Run `patchbaton init --apply` and edit the two files it prints. They live under the Git common directory, outside the tracked tree. With `repo` omitted or null, tasks.json is a local queue. Each row needs a distinct positive integer id, a title and a body. Set `blocked` to true to hold an item.
+To install the CLI in your project, run the following from its root with npm. This adds a development dependency and may update your lockfile. Prefix the commands below with `npx` for a local install.
+
+```sh
+npm install --save-dev https://github.com/awabelmahi/qanoonstack/releases/download/v0.3.0/qanoonstack-0.3.0.tgz
+npx qanoonstack demo
+```
+
+The demo uses a scripted worker and a disposable repository. It needs no model or GitHub account.
+
+## Configure your project
+
+```sh
+qanoonstack init
+qanoonstack init --apply
+```
+
+Inspect the detected commands and paths in the preview. Applying it creates missing local settings under the common Git directory. It leaves existing files in place. Use the printed paths, especially in [an upgraded project](migration.md).
+
+In `config.json`, set a worker and a command that tests the requested behavior. This example assumes an authenticated Codex CLI on PATH and an existing Node test for shipment labels. Substitute a test that exists in your project.
+
+```json
+{
+  "worker": ["@codex", "gpt-6.3-astra"],
+  "verify": ["node", "--test", "tests/label.test.mjs"],
+  "attempts": 2,
+  "cycles": 3
+}
+```
+
+Omit the model argument to use the Codex default. Codex usage counts against your account. The adapter starts an ephemeral workspace-write session. It commits only when the reported file list matches the unstaged and untracked edits. If they differ, inspect the worktree. On Windows use the npm-installed Codex CLI or `codex.exe`.
+
+Keep `repo` unset or null for a local queue. In `tasks.json`, add an item with a unique positive integer ID, title and acceptance criteria. Set `blocked` to true to hold it. Use a separate clone for a different queue.
 
 ```json
 [
   {
     "id": 42,
     "title": "Preserve shipment references",
-    "body": "Preserve every character in a nonempty shipment reference, including spaces and leading zeros. Retain input validation."
+    "body": "Keep every character in a nonempty shipment reference, including spaces and leading zeros. Retain input validation."
   }
 ]
 ```
 
-For a trusted Node project with existing tests and an authenticated Codex CLI on PATH, a minimal config.json is
+For a shared backlog, [connect GitHub Issues](github.md) instead.
 
-```json
-{
-  "worker": ["@codex", "gpt-6.3-astra"],
-  "verify": ["node", "--test"],
-  "attempts": 2,
-  "cycles": 3
-}
+## Run and inspect
+
+```sh
+qanoonstack queue
+qanoonstack run 42
+qanoonstack status
+qanoonstack handoff 42
 ```
 
-Choose a meaningful acceptance command for your project. A test discovery command can succeed with zero tests. Prefer an explicit test path and an independent check outside the editable tree. Worktrees start with tracked files only. Put any required build setup in your own trusted wrapper.
+The worker edits a separate checkout and commits to `qanoonstack/42`. The verifier runs there. On failure, the worker gets the diagnostic for another attempt. If verification passes, inspect the diff against the base SHA in the handoff. Nothing has been pushed.
 
-Omit the model argument to use your configured default. Codex usage counts against your account. The adapter calls `codex exec` with an ephemeral session and workspace-write access, asks for a list of edits and commits locally only when the list matches the unstaged and untracked files exactly. A mismatch leaves the worktree for inspection. A local commit requires a configured Git author. On Windows use the npm-installed Codex CLI or codex.exe. Test one issue with `patchbaton run 42` before enabling watch.
+The checkout stays in `<primary-checkout>.qanoonstack/42`. A record in `qanoonstack/42.json` under the common Git directory lets a new process resume. Keep the checkout path stable. Never reuse an ID for unrelated work.
+
+## Keep a queue running
+
+Run `qanoonstack watch` under your usual supervisor if it needs to outlive your terminal. It reads settings at startup and refreshes the queue between batches and before attempts. Restart it after changing settings. Monitor JSON lines on stdout and errors on stderr. Three consecutive polling errors stop the process.
+
+| Setting | Default | Scope |
+| --- | --- | --- |
+| `base` | `HEAD` | Starting ref in the invoking checkout |
+| `concurrency` | 1 | Jobs per dispatcher |
+| `attempts` | 2 | Attempts for unchanged work |
+| `timeoutMs` | 900000 | Each worker or verifier process |
+| `pollMs` | 60000 | Pause after a batch finishes |
+| `cycles` | Unlimited | Batches per watch invocation |
+
+Run one dispatcher per clone. Locks are local. Assign separate queues to different machines. These limits do not cap spending. A job already in progress may finish after its label is removed. Ctrl+C stops new claims and requests cancellation of running processes. Confirm child processes stopped before recovering a job.
+
+## Read the result
+
+| State | What to do |
+| --- | --- |
+| `verified` | Review the candidate. A repeat run can reuse the result for the same task revision, clean checkout, head, base and commands. |
+| `blocked` | Resolve the dependency or clear the local hold. A batch skips blocked jobs. Selecting a blocked task by number exits nonzero. |
+| `failed` | Inspect the worker and verifier. After correcting the cause, raise `attempts` to retry an exhausted job. Polling alone cannot renew its budget. |
+| `stale` | Check the task, Git refs and worktree. Preserve pending edits. Fetch remote refs yourself and integrate a moved base into the issue branch after review. |
+| `busy` | Check the dispatcher PID in the issue’s lock file. Only remove an abandoned lock after confirming the dispatcher and all workers have stopped and inspecting the checkout. |
+
+A single run exits nonzero for failed, stale or busy work. A verifier command change rechecks a candidate. For an external tool replaced in place, change its command arguments too, for example by passing a new version to a wrapper. The runner cannot see changes inside external tools.
 
 ## Bring your own worker
 
-Run `patchbaton init` to preview file locations, then `patchbaton init --apply` to create missing files. Keep these local files under the common Git directory. For example, a configuration for an existing noninteractive worker and a project with Node tests could look like this.
+Use arrays of executable names and arguments. For example, set `worker` to `["node", "/opt/team/worker.mjs"]`. No shell parses the array. On Windows use an executable such as Node with a script instead of a batch shim. Supply absolute paths for external tools.
+
+Both commands run in the task worktree, inherit the host environment and receive `QANOONSTACK_ROOT` pointing to the invoking checkout. A fresh worktree starts with tracked files. Put dependency setup in a trusted wrapper. Read [the operating boundaries](../SECURITY.md) before running unattended.
+
+Each process receives one JSON object on standard input followed by a newline. Example worker input follows.
 
 ```json
 {
-  "worker": ["node", "/opt/team/worker.mjs"],
-  "verify": ["node", "--test"],
-  "base": "HEAD",
-  "concurrency": 1,
-  "attempts": 2,
-  "timeoutMs": 900000,
-  "pollMs": 60000
+  "id": 42,
+  "title": "Preserve shipment references",
+  "body": "Keep spaces and leading zeros.",
+  "revision": "task-content-digest",
+  "blocked": false,
+  "base": "resolved-base-sha",
+  "branch": "qanoonstack/42",
+  "attempt": 1,
+  "feedback": ""
 }
 ```
 
-Replace the worker path and verification command. Both run in the job's Git worktree. Use an executable and individual arguments. No command shell parses these arrays. On Windows use an executable such as `node` with a script instead of a batch shim. Use absolute paths for tools outside the worktree. Both processes inherit the operator environment and receive `PATCHBATON_ROOT` pointing to the invoking checkout.
+The worker must commit a scoped change on the assigned branch, leave a clean tree and exit successfully. The verifier receives the candidate SHA in an additional `head` field. Exit zero only if the behavior passes. Test discovery alone may succeed with zero tests. Keep critical checks outside the editable tree.
 
-Each process receives one JSON object on standard input followed by a newline. An example worker request follows.
+On failure the next attempt in the batch can receive up to the last 4,096 characters of combined output. Keep diagnostics free of secrets. The checkpoint retains a reason, not full output. Wait for child processes to finish.
 
-```json
-{
-  "id": 14, "title": "Keep postal codes intact",
-  "body": "Export 02108 exactly.", "revision": "task-content-digest",
-  "blocked": false, "base": "resolved-base-sha", "branch": "patchbaton/14",
-  "attempt": 1, "feedback": ""
-}
-```
+## Retire a task
 
-The worker should inspect the branch, change only the assigned behavior, commit its work on that branch, leave a clean tree and exit successfully. The verifier receives the same request plus `head`, the candidate commit. Exit zero only on acceptance. Check the actual behavior. For example, compare the exported postal code byte for byte against the input. For a stronger check keep the expected result and test harness outside the editable worktree.
+After final review, remove the local row or GitHub ready label before integration. The runner detects a candidate already in the base history, but squash merges and cherry-picks can change commit IDs.
 
-On failure the next attempt in the same batch receives a diagnostic and up to the last 4,096 characters of combined process output. Keep output short and free of secrets. Treat feedback and task content as untrusted data. Raw output is not retained by the runner. After a restart only the checkpoint reason is available.
-
-## Inspect and recover
-
-Before integrating a candidate, remove its row from the local queue or retire its GitHub ready label. Existing records and branches stay available. The runner detects a candidate commit already in the base history and reports it as stale instead of starting another worker. Squash merges and cherry-picks may change the commit ID. Always retire completed work explicitly.
-
-- `patchbaton run 14` takes one snapshot. `patchbaton status` shows the recorded revision, branch, workspace, state, attempts and timestamp. `patchbaton handoff 14` prints a checkpoint for a reviewer.
-- Records live in `patchbaton/14.json` under the common Git directory. Branch `patchbaton/14` stays checked out in a sibling named `<primary-checkout>.patchbaton/14`. Keep the checkout and its name stable. Use a separate clone for a different queue. Never reuse an issue ID for unrelated work.
-- A verified result applies to one task revision, clean worktree, commit, resolved base and pair of command arrays. A changed verifier rechecks a committed candidate. If you replace a tool in place, change its command arguments too, for example by passing a new version to a wrapper. The runner cannot detect changes inside external tools.
-- A failure consumes an attempt. Repeated polls do not retry an exhausted unchanged job. Inspect the workspace, fix the problem and raise `attempts` to allow more tries. Each command has its own timeout. Set `cycles` to a positive integer to cap watch cycles. These limits are per invocation and cannot enforce a spending limit.
-- A stale record needs investigation. Commit or safely preserve uncommitted edits before retrying. If the base moved, integrate it in the issue branch after review. The runner never resets or force-pushes a branch. Fetch current remote refs yourself when using a remote-tracking base.
-- An exclusive `14.lock` containing the dispatcher's PID prevents duplicate local execution. After a host crash, confirm the dispatcher and its workers are gone and inspect the Git worktree before removing that specific orphaned lock. A new run can then resume. Do not break a live lock.
-- Press Ctrl+C to stop claiming work and request termination of active processes. Shutdown is best effort. Workers should wait for their children and avoid detached background processes.
-
-Watch reads configuration once at startup and rereads the queue each cycle and before work attempts. Restart it after editing settings. The default is a 60-second pause between batches with no cycle limit. Three consecutive polling errors stop the process. Monitor the newline-delimited JSON on stdout and errors on stderr. A failed, stale or busy result gives a nonzero exit on a single run. A skipped blocker only fails a run when selected individually. A verified result can be reused without rerunning commands. For changed acceptance logic version the verifier command.
-
-To retire the runner, stop the process and preserve any needed commits. Inspect `git worktree list` and remove only reviewed, clean task worktrees with `git worktree remove <path>`. Branches remain available. Archive the printed settings and records privately. Skill removal is separate.
-
-A worktree shares Git state and the host account's privileges. It provides separate files, not a security boundary. Run untrusted changes in isolated infrastructure. Use a single dispatcher per clone to enforce a shared concurrency budget. Independent clones do not share locks. Assign disjoint work before running multiple machines. Local verification alone does not authorize a merge or deployment.
+To retire the runner, stop it and preserve needed commits. Inspect `git worktree list`. Use `git worktree remove <path>` only for clean, reviewed task checkouts. Branches remain available. Archive local records privately. [Skill removal](skills.md) is separate.

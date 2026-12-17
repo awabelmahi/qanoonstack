@@ -1,14 +1,33 @@
 {
-  "name": "patchbaton",
-  "version": "0.2.0",
-  "description": "Run bounded coding jobs in Git worktrees and hand off verified changes.",
+  "name": "qanoonstack",
+  "version": "0.3.0",
+  "description": "Agent Skills and an optional Git worktree runner for planning, implementing and verifying changes.",
   "license": "MIT",
   "type": "module",
-  "bin": { "patchbaton": "bin/patchbaton.mjs" },
-  "files": ["bin", "lib", "skills", "docs", "examples", "test", "LICENSE", "SECURITY.md", "CONTRIBUTING.md"],
-  "engines": { "node": ">=22.16" },
+  "bin": {
+    "qanoonstack": "bin/qanoonstack.mjs",
+    "patchbaton": "bin/qanoonstack.mjs"
+  },
+  "files": [
+    "bin",
+    "packages",
+    "skills",
+    "docs",
+    "examples",
+    "tests",
+    "LICENSE",
+    "SECURITY.md",
+    "CONTRIBUTING.md"
+  ],
+  "engines": {
+    "node": ">=22.16"
+  },
   "scripts": {
     "test": "node --test",
     "demo": "node examples/demo.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/awabelmahi/qanoonstack.git"
   }
 }

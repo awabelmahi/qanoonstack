@@ -1,33 +1,74 @@
-# From a ready issue to a pull request
+# From a GitHub issue to a reviewed patch
 
-Use a trusted GitHub.com repository with Git and an authenticated GitHub CLI. The adapter uses [gh api](https://cli.github.com/manual/gh_api) with pagination and [gh pr view](https://cli.github.com/manual/gh_pr_view). Tested with gh 2.96.0. Read access covers discovery and checks. Proposing needs Git push access and permission to open pull requests.
+Use a trusted GitHub.com checkout and an authenticated [GitHub CLI](https://cli.github.com/manual/). Reading the queue and checking a PR require read access. Only `propose` pushes a branch and opens a PR. Keep automatic merging, deployments and production credentials outside the runner.
 
-## Set up the queue
+## Choose work
 
-1. In the local configuration created by `patchbaton init --apply`, set `repo` to the GitHub owner and repository, such as `team/shop`. Set `base` to your local integration reference. Set `target` only if the remote integration branch differs from the repository default. For example, use `origin/main` and `main` after fetching. Patchbaton does not fetch or advance your local base.
-2. Create the `patchbaton:ready` label or set `label` to a single existing label. Include the outcome and acceptance criteria in each issue body. Use [native issue dependencies](https://docs.github.com/en/rest/issues/issue-dependencies) to express blockers.
-3. Have a maintainer review the issue before labeling it. Remove the label before changing scope or handing the work to a different host. Only run unattended workers on issues whose authors and editors you trust. Labels alone do not prevent later edits.
-4. Optionally [auto-add issues to a GitHub Project](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/adding-items-automatically) with a filter such as `is:issue label:"patchbaton:ready"`. Use milestones and sub-issues for grouping. Board columns and assignments do not schedule workers. Keep one scheduler per checkout and avoid overlapping queues across clones.
+Start with [a configured worker and verifier](runner.md). Add these fields to the local `config.json` using your repository and integration branch.
 
-The adapter requests labeled open issues oldest first, filters out PRs, and uses the REST dependency summary. A missing open-blocker count blocks dispatch. Failed reads abort discovery. Issue number, repository, label, title and body determine the revision. Comments, milestones and Project fields do not change the work contract. Copy agreed changes into the issue body. Removing a label excludes later dispatches but does not kill an active subprocess.
+```json
+{
+  "repo": "team/shop",
+  "label": "qanoonstack:ready",
+  "base": "origin/main",
+  "target": "main"
+}
+```
 
-## Propose and review
+`base` is a local Git ref. Fetch it before dispatch. `target` is the branch on GitHub and defaults to the repository’s default branch. Check [migration](migration.md) before changing an existing queue.
 
-Inspect the verified change, including all commits being pushed. With separate authorization to push and open a PR, run `patchbaton propose 7` for **issue 7**. This requires one direct HTTPS or SSH GitHub origin matching the configured repository, a clean worker checkout and a target still at the verified base. The command pushes the verified commit to `patchbaton/7` without forcing and opens or reuses an open PR. It references the issue without auto-closing it. A closed PR on that branch requires manual reconciliation.
+1. Describe the expected behavior and acceptance examples in the issue body. Use [issue dependencies](https://docs.github.com/en/rest/issues/issue-dependencies) for blockers. Sub-issues and milestones group work.
+2. Check ownership and any existing PR. Review who can edit the issue. Apply the ready label only when a worker may start. A running dispatcher can pick it up on the next poll.
+3. Optionally [add labeled issues to a Project](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/adding-items-automatically) with `is:issue label:"qanoonstack:ready"`. Use the board for priorities and visibility. The scheduler reads labeled open issues oldest first.
 
-Git push and PR creation are separate operations. If the network fails, inspect the remote branch and PR first. Retry the same command if still appropriate. A successful push can survive a failed PR request. Never assume that a PR or a passing result is current after a revision changes.
+The runner skips PRs and blocks issues with open or unknown dependency counts. Failed reads stop discovery. Changes to the repository, issue number, label name, title or body invalidate the previous task revision. Move agreed requirements from comments into the body. Remove the label before changing scope or handing work to another machine. Removing it cannot cancel a running command.
 
-Run `patchbaton checks 88` for **pull request 88**. Compare the head and base SHAs, review decision and check results with branch rules. Empty checks and missing review decisions provide no approval. The summary is a snapshot, not a complete policy engine. Keep merge protections, deployment gates and production monitoring in the host system. Record the PR link and any follow-up on the issue, then retire the ready label. The adapter does not merge, deploy, or update Project fields.
+## Verify locally
 
-The JSON includes `assessment.outcome`. Failed checks, a stale candidate or requested changes yield `attention`. Missing evidence, pending checks, skipped jobs or no matching local record yield `incomplete`. Both exit nonzero. Only `observed-pass` exits zero. It covers reported checks and approval at that moment. It cannot certify branch rules or predict a future merge group.
+For issue **42**, fetch the base, check the queue and run just that issue.
+
+```sh
+git fetch origin
+qanoonstack queue
+qanoonstack run 42
+qanoonstack handoff 42
+```
+
+Check the handoff for `verified`. Review every commit and the diff from the recorded base. Keep worktree paths, secrets and private diagnostics out of shared evidence.
+
+## Open the pull request
+
+When authorized to publish the branch and PR, run
+
+```sh
+qanoonstack propose 42
+```
+
+The command checks for a single direct GitHub origin matching the configured repository, a clean worker checkout, a current issue and a target still at the verified base. It pushes the exact commit without forcing and opens or reuses a PR for `qanoonstack/42`. The PR references the issue without auto-closing it.
+
+A push can succeed while PR creation fails. Inspect the remote branch and PR before retrying. A closed PR on that branch requires manual reconciliation.
+
+## Check the PR
+
+Use the **PR number**, for example `qanoonstack checks 57`. The JSON includes `assessment.outcome`.
+
+| Outcome | Meaning |
+| --- | --- |
+| `attention` | A reported check failed, a reviewer requested changes, or another blocking condition exists. Inspect `blockers`. |
+| `incomplete` | Evidence is missing or pending. Inspect `unknown` for skipped jobs, absent approval or missing local records. |
+| `observed-pass` | The reported checks, approval, integration signals and matching local record passed at inspection time. |
+
+Only `observed-pass` exits zero. Recheck the target, head and branch policies before integration. A snapshot cannot establish a future merge group’s result.
 
 ## Respond to a finding
 
-Use the full candidate SHA from the review. Confirm that the finding belongs to this task and the command can spend another local attempt budget. Pipe a concise, reviewed correction into the CLI. Replace the example SHA with your own.
+If the original issue remains unchanged, send the worker a reviewed correction for the verified commit. Replace the sample SHA with the full reviewed SHA. This starts another local attempt budget.
 
 ```sh
-echo "Preserve spaces in shipment references. Include a padded reference in the test." | patchbaton revise 7 0123456789012345678901234567890123456789
+echo "Preserve spaces in shipment references. Add a padded reference to the test." | qanoonstack revise 42 0123456789012345678901234567890123456789
 ```
 
-This also works with a local queue. It requires the original verified candidate, current base, unchanged issue and matching command configuration. The worker receives the correction in its feedback field. The new commit must pass the configured verifier. Repeat independent review and inspect the diff before proposing the new head. An old SHA cannot replay the correction on the new candidate. The CLI never sends raw PR comments to a worker automatically.
+The worker receives the correction in its feedback field. Raw PR comments never go to the worker automatically. The base, candidate, task revision and configured commands must still match. The new commit must pass the verifier. Repeat independent review before proposing it. This command also works with local tasks.
+
+Record the PR link and remaining work on the issue. Retire the label after final checks and before merging. The runner leaves board updates, integration and deployment to your team.
 

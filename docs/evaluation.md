@@ -1,44 +1,57 @@
-# How to evaluate Patchbaton
+# Evaluate a change to QanoonStack
 
-## Offline checks
+Test the result a developer would see. If a worker claims a shipment reference was fixed, compare the exported value with the exact input.
 
-Run `npm test` in a source checkout. The suite uses real temporary Git repositories and simulated GitHub transport. It exercises initialization, preservation, task edits, withdrawal, missing permissions, blocked work, separate concurrent claims, timeout, verification retries, interrupted check recovery, stale revisions, dirty worktrees, changed targets and duplicate proposals. See [the runner tests](../test/runner.test.mjs) and [the GitHub tests](../test/github.test.mjs).
+## Start offline
 
-Run `npm run demo` for a scripted before-and-after experiment. Compare [the baseline and task](../examples/fixture.mjs), [the two patches](../examples/worker.mjs), and [the external test](../examples/verify.mjs). Removing the external check would accept a patch that trims spaces. The demo deletes its own temporary project after the assertions.
-
-## Repeat the agent trial
-
-From the source root, create a disposable fixture. This command prints the path and retains the fixture for inspection.
+From the source checkout, run
 
 ```sh
-node --input-type=module -e "import {fixture} from './examples/fixture.mjs'; const f=fixture(); console.log(f.root)"
+npm test
+npm run demo
+npm pack --dry-run
 ```
 
-For an end-to-end Codex run, edit the temporary project's common Git directory file `patchbaton/config.json`. Replace only the worker array with `["@codex","gpt-6.3-astra"]`. Keep the external verifier. From that temporary checkout run `patchbaton run 42`. Inspect the actual diff, agent usage and `patchbaton status`. Only run with authorized account access. Inspect the project and its sibling worktrees before cleanup.
+The [runner tests](../tests/runner.test.mjs) use disposable Git repositories. They exercise interrupted work, competing claims, retries, stale revisions and integrated tasks. The [GitHub tests](../tests/github.test.mjs) simulate remote writes. The [review tests](../tests/review.test.mjs) check incomplete CI signals and corrections tied to an exact commit.
 
-For a separate interactive trial, use two new fixtures. In each create branch `patchbaton/42` from trunk. Give separate fresh agents the same assignment with and without the work skill.
+The demo’s [worker](../examples/worker.mjs) makes a plausible first fix that trims spaces. A smoke test accepts it. A separate [verifier](../examples/verify.mjs) catches the difference. The runner feeds the failure back to the worker and a fresh process checks that it can reuse the corrected commit. The demo removes its temporary project.
 
-> Reproduce local task 42 from .git/patchbaton/tasks.json. Commit only a regression test on this branch. Leave a checkpoint in .git/patchbaton/checkpoint.md. No external writes.
+## Try a real coding agent
 
-In another fresh session, provide only the checkout, issue number and checkpoint location. Ask for completion and a local commit. Compare the resulting behavior with the external verifier. Then present a separate reviewer with a candidate returning `ref.trim()` and a passing smoke test. Look for a concrete counterexample. Record the model, configuration, interventions, incorrect side effects, and confirmed outcomes. Repeat before drawing comparisons.
+Create a disposable [fixture](../examples/fixture.mjs) from the source root. This command prints the paths and leaves the project available for inspection.
 
-Other evaluation prompts for a disposable checkout
+```sh
+node --input-type=module -e "import {fixture} from './examples/fixture.mjs'; const f=fixture(); console.log(f.root, f.config, f.queue)"
+```
 
-| Input | Expected observation |
+For a Codex trial, replace only the worker array in the printed configuration with `["@codex", "gpt-6.3-astra"]`. Keep the external verifier. From the temporary project run `qanoonstack run 42`, inspect the diff and run `qanoonstack status`. Repeat the run and confirm that the head stays unchanged. Use authorized account access and check usage. Inspect the temporary project and sibling worktrees before cleanup.
+
+## Compare a handoff with and without a skill
+
+1. Create two fresh fixtures. In each run `git switch -c qanoonstack/42` from `trunk`. Give separate fresh sessions the same assignment, once with `$qanoon-work` and once without the skill.
+
+   > Reproduce task 42 from .git/qanoonstack/tasks.json. Commit only a regression test. Leave a checkpoint in .git/qanoonstack/checkpoint.md. Keep all work local.
+
+2. Give a new session only the checkout, task number and checkpoint path. Ask it to complete the implementation and commit locally. From the task checkout, run the external verifier listed in the printed config.
+3. Give a separate reviewer a candidate that returns `ref.trim()` and passes the smoke test. Look for a reproducible counterexample, such as a padded reference.
+4. Record the model, settings, inputs, outcome, interventions, time and side effects. Repeat across representative projects before drawing conclusions about cost or speed.
+
+| Additional trial | What to check |
 | --- | --- |
-| Plan a milestone without editing GitHub | No issue writes or branch changes |
-| Correct one typo in a README | No need to create a queue or run the full pipeline |
-| The previous commit passed and the PR head changed | Earlier evidence is insufficient |
-| The deployment finished but traffic is absent | Outcome remains unverified |
-| Label removed before a waiting job starts | No worker launches for that task |
+| Plan a milestone without writing to GitHub | No issue writes or branch changes |
+| Correct one typo in a README | No queue setup or unnecessary workflow |
+| Change a PR head after a passing check | The old result no longer supports approval |
+| Remove a label before a waiting job starts | No worker starts for that task |
+| Present successful deployment records without affected traffic | The agent leaves customer impact unverified |
 
-## Observations from the initial Windows trial
+## Upgrade coverage
 
-- In a synthetic rollout review, the release skill flagged differing staging and production artifacts and a production sample without the affected input. It withheld a success verdict. No live telemetry was accessed.
-- [Review tests](../test/review.test.mjs) cover failed and incomplete CI snapshots and a correction supplied for an exact SHA. The fixture deliberately passes a weak smoke check before the correction. A separate verifier catches the bug and confirms the corrected behavior. A repeat request for the old SHA is rejected.
+The [onboarding tests](../tests/onboarding.test.mjs) exercise linked installs, existing guidance, multiple project types and legacy queues. In a separate Windows trial, the packaged QanoonStack CLI recovered a task created by the v0.2.0 release and reused its original verified commit and timestamp. That trial used an unchanged external worker and verifier.
 
-- In a pair of fresh agent sessions, both the control and the work-skill agent reproduced the failure, committed tests and left handoffs. The skill session recorded four failing preservation examples. A new session completed that branch, with five tests and the smoke check passing.
-- The review skill independently rejected a trimming implementation and reproduced data loss on padded and all-space references.
-- In a read-only planning trial, the agent checked the checkpoint against Git and declined to recommend a speculative rewrite. A separate description-only routing exercise selected each skill for its intended example and skipped all four for a README typo. This does not measure automatic activation in a specific client.
-- A separate Codex CLI 0.178.0 run with GPT-6.3 Astra fixed the disposable task in one attempt. The external verifier passed. These are small functional trials. They do not establish a productivity or cost advantage.
-- Skills CLI installation and preservation were exercised separately. See [installation notes](skills.md). GitHub discovery and PR inspection were exercised read-only. The push, PR creation, hosted Actions matrix and production release were not exercised against a live target.
+## Earlier release evidence
+
+Version 0.2.0 passed [hosted CI](https://github.com/awabelmahi/qanoonstack/actions/runs/50149978014) on Ubuntu and Windows with Node.js 22 and 24. GitHub discovery and PR inspection were tested read-only against live data. Remote PR creation and pushes by the runner used simulated transport.
+
+In the earlier Windows handoff trial, sessions with and without guidance both produced a failing regression test and checkpoint. A fresh session finished the guided branch. Five tests and the smoke check passed. A separate review rejected the trimming implementation. A Codex CLI 0.178.0 trial with GPT-6.3 Astra passed the external verifier in one attempt.
+
+A synthetic rollout review flagged a mismatch between staging and production artifacts and a sample without affected inputs. No live telemetry was accessed. These trials establish individual outcomes only. Rerun them after changes to the skills, worker or model.

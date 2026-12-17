@@ -1,82 +1,96 @@
-# Patchbaton
+# QanoonStack
 
-Hand a GitHub issue to a coding agent. Pick it up in a fresh session with the branch, the exact commit and a check you can repeat.
+[![Release](https://img.shields.io/github/v/release/awabelmahi/qanoonstack?label=release)](https://github.com/awabelmahi/qanoonstack/releases/latest)
+[![CI](https://github.com/awabelmahi/qanoonstack/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/awabelmahi/qanoonstack/actions/workflows/check.yml)
+[![Language](https://img.shields.io/github/languages/top/awabelmahi/qanoonstack)](https://github.com/awabelmahi/qanoonstack/search?l=javascript)
+[![License](https://img.shields.io/github/license/awabelmahi/qanoonstack)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/awabelmahi/qanoonstack?style=flat)](https://github.com/awabelmahi/qanoonstack/stargazers)
 
-Use **four [Agent Skills](docs/skills.md)** with your existing tools, or add the **[local runner](docs/runner.md)** to process a queue while you’re away. The runner gives each issue its own Git worktree, sends failed checks back to the worker and stops at a local candidate for review.
+**A GitHub workflow for coding agents, from the first issue to the release check.**
 
-## Install the skills
+QanoonStack gives your agent 12 skills for planning work, making changes and checking what shipped. Start a new chat halfway through a feature and the next agent can pick up the issue, find the branch and see which checks still need to run.
 
-Run this in the project where you want to use Patchbaton. Choose your agent and the skills you want to install.
+## Get started
 
-```sh
-npx skills add awabelmahi/patchbaton
-```
-
-For all four skills in Codex, [use the project install](#bring-the-skills-to-your-project). The CLI is optional.
-
-## See a bad fix get caught
-
-From a checkout of Patchbaton, with Git and Node.js 22.16 or later, run
+Run this in the project you want to work on. Choose your coding agent and the skills you need. Include **qanoon-init** for the guided setup.
 
 ```sh
-npm run demo
+npx skills add awabelmahi/qanoonstack
 ```
 
-A shipment label loses its leading zeros. The smoke test passes. A scripted worker restores the zeros but trims spaces. A separate check catches that second bug. Watch the worker correct it, then see a fresh process recover the same commit without repeating the work.
+Open a new session in that project and ask your agent to inspect it.
 
-The demo runs in a temporary repository. It needs no account, network connection or model. [Read the check](examples/verify.mjs).
+> Initialize QanoonStack here. Find the build and test commands, check how CI runs and show me a first task. Preview changes before writing anything.
 
-If you downloaded the CLI archive, use its absolute path instead of cloning the repository.
+You can use the skills on their own. Add the [optional runner](#run-a-queue) when you want a process to pick up issues and run checks while you're away.
 
-```sh
-npx --offline --yes --package="/absolute/path/to/patchbaton-0.2.0.tgz" patchbaton demo
+[Install for Codex](docs/skills.md) | [Upgrade from Patchbaton](docs/migration.md) | [Connect GitHub](docs/github.md)
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["State<br/>Issue, owner and acceptance criteria"] --> B["Execution<br/>Branch, worktree and commit"]
+  B --> C["Verification<br/>Tests, PR review and rollout"]
+  C -->|Correction| B
+  C -->|Follow-up issue| A
 ```
 
-## Bring the skills to your project
+- **State** lives in GitHub and Git. Issues describe the outcome, Projects show priorities and commits record the work.
+- **Execution** happens in your agent session or in separate Git worktrees managed by the runner.
+- **Verification** ties evidence to a specific change. Reviewers can send a correction back to the worker or check whether a deployed fix reached users.
 
-From the project you want to work on, install all four skills for Codex. Review any existing skills with the same names before installation.
+## Pick a skill
 
-```sh
-npx --yes skills@1.11.0 add awabelmahi/patchbaton -p -a codex -s '*' -y
-```
+Use the skill that fits the task. A small fix can start at `qanoon-fix` and go straight to review.
 
-Open a new session and try one of these prompts with your own issue numbers.
-
-| Skill | Ask your agent |
+| State | When to use it |
 | --- | --- |
-| `$patchbaton-plan` | Which issue in the shipping milestone can start today? Check blockers and open PRs. Leave the board unchanged. |
-| `$patchbaton-work` | Resume #42. Reproduce the missing zeros, fix the export and commit locally. Leave a handoff. |
-| `$patchbaton-review` | Review PR #57 against #42. Look for an input the smoke test misses. |
-| `$patchbaton-release` | Did the fix reach staging? Check the deployed revision and repeat the original export. |
+| [qanoon-init](skills/qanoon-init/SKILL.md) | Set up a project around its existing tools and conventions. |
+| [qanoon-plan](skills/qanoon-plan/SKILL.md) | Break an objective into changes with testable outcomes. |
+| [qanoon-issues](skills/qanoon-issues/SKILL.md) | Organize issues, dependencies, milestones and GitHub Projects. |
+| [qanoon-resume](skills/qanoon-resume/SKILL.md) | Reconstruct unfinished work or leave a handoff. |
 
-[Install one skill, update or uninstall](docs/skills.md)
+| Execution | When to use it |
+| --- | --- |
+| [qanoon-work](skills/qanoon-work/SKILL.md) | Implement a scoped feature or change. |
+| [qanoon-fix](skills/qanoon-fix/SKILL.md) | Reproduce a defect, fix it and check for regressions. |
+| [qanoon-orchestrate](skills/qanoon-orchestrate/SKILL.md) | Assign independent work and coordinate integration. |
+
+| Verification | When to use it |
+| --- | --- |
+| [qanoon-evidence](skills/qanoon-evidence/SKILL.md) | Capture comparable behavior before and after a change. |
+| [qanoon-review](skills/qanoon-review/SKILL.md) | Check a candidate independently against the issue. |
+| [qanoon-pr](skills/qanoon-pr/SKILL.md) | Prepare a pull request or respond to review findings. |
+| [qanoon-ship](skills/qanoon-ship/SKILL.md) | Check a release candidate and its rollout plan. |
+| [qanoon-observe](skills/qanoon-observe/SKILL.md) | Check production behavior and turn regressions into follow-up work. |
+
+## Try a handoff
+
+Imagine customers report that an export drops the leading zeros in their shipment references. In Codex, start with the issue.
+
+> $qanoon-fix Reproduce #42 with a padded reference. Fix the export, commit locally and leave the failing example for review.
+
+In a fresh session, give a second agent the issue number.
+
+> $qanoon-resume Find the candidate for #42. Tell me what changed, what passed and what still needs review.
+
+> $qanoon-review Check that commit against #42. Try spaces and leading zeros together. Report a counterexample if you find one.
+
+The reviewer can follow the evidence without reading the first conversation. For a runnable version, see the [offline example](examples/README.md).
 
 ## Run a queue
 
-Use the CLI directly from the checkout with `node /path/to/patchbaton/bin/patchbaton.mjs`, or run `npm pack` there and install the resulting archive in a separate tools directory with `npm install --prefix ./tools /path/to/patchbaton-0.2.0.tgz`. The executable is in `tools/node_modules/.bin`. The examples below assume it’s on your PATH.
-
-In a **trusted** project with a committed baseline, preview the local settings and create them.
+The optional CLI runs on one host with Git and Node.js 22.16 or later. Try its self-contained demo without installing a model or connecting GitHub.
 
 ```sh
-patchbaton init
-patchbaton init --apply
+npx --yes --package=https://github.com/awabelmahi/qanoonstack/releases/download/v0.3.0/qanoonstack-0.3.0.tgz qanoonstack demo
 ```
 
-Set the worker and acceptance command in the printed config file. [Start with a local task](docs/runner.md) or [connect a GitHub label](docs/github.md). Check the queue before starting a worker.
+For real work, [configure a worker and a verifier](docs/runner.md), then run `qanoonstack watch`. The runner polls a local queue or labeled GitHub issues, skips blocked tasks, checks each candidate and retries failures within your limits. Publishing a PR is a separate command. Merging and deployment stay under your existing controls.
 
-```sh
-patchbaton queue
-patchbaton run 42
-patchbaton handoff 42
-```
+Worktrees share the host's permissions. Read the [operating boundaries](SECURITY.md) before running unattended.
 
-Run `patchbaton watch` to keep polling. Run `patchbaton status` from another terminal to compare records with live work. A local pass applies to one candidate. Review it before explicitly running `patchbaton propose 42` to push the branch and open or reuse a PR. Use `patchbaton checks 57` with the resulting PR number to inspect integration signals.
+## Project guide
 
-If a reviewer catches a bug, [send a correction to that exact commit](docs/github.md#respond-to-a-finding). The runner checks the new patch locally and leaves publication to you.
-
-**Trust boundary.** Workers and verifiers execute with the host account’s privileges. A worktree isolates files, not processes. Use a disposable, restricted machine for untrusted work. The runner never schedules merges or deployments. [Read the operating limits](SECURITY.md).
-
-## Further reading
-
-- [How the pieces fit](docs/design.md) · [Evidence and evaluation](docs/evaluation.md)
-- [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Architecture](docs/design.md) | [Tests and trials](docs/evaluation.md) | [Contributing](CONTRIBUTING.md) | [MIT license](LICENSE)

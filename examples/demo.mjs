@@ -13,7 +13,7 @@ try {
   console.log('The first patch trimmed spaces. The worker received feedback and corrected it.')
   console.log(call('handoff', '42'))
   assert.equal(JSON.parse(call('run')).results[0].head, r.head)
-  assert.equal(git('rev-list', '--count', 'HEAD..patchbaton/42'), '2')
+  assert.equal(git('rev-list', '--count', 'HEAD..qanoonstack/42'), '2')
   console.log('A fresh process reused the verified commit. The original branch is unchanged.')
 } finally {
   rmSync(home, { recursive: true, force: true })
