@@ -1,14 +1,14 @@
 # Use Patchbaton with a coding agent
 
-Install the skills in the **project you want to work on**. The source is a separate, reviewed checkout of Patchbaton. Each skill works on its own, with the Git, tracker and test tools your agent already uses. Installing skills does not start workers or grant access to GitHub.
+Install the skills in the **project you want to work on**. Each skill works on its own, with the Git, tracker and test tools your agent already uses. Installing skills does not start workers or grant access to GitHub.
 
 ## Install
 
-With Node and npm available, replace `/path/to/patchbaton` with the absolute path to that checkout. First list the skills, then install for Codex in this project.
+With Node and npm available, list the skills and install for Codex in this project. To install from a reviewed local checkout instead, replace `awabelmahi/patchbaton` with its absolute path.
 
 ```sh
-npx --yes skills@1.11.0 add "/path/to/patchbaton" --list
-npx --yes skills@1.11.0 add "/path/to/patchbaton" -p -a codex -s '*' -y
+npx --yes skills@1.11.0 add awabelmahi/patchbaton --list
+npx --yes skills@1.11.0 add awabelmahi/patchbaton -p -a codex -s '*' -y
 ```
 
 For review alone, replace `-s '*'` with `-s patchbaton-review`. Check for local edits or name collisions before using `-y`. Inspect the installed files in `.agents/skills/` and the lockfile diff. A local source in `skills-lock.json` can point outside the repository. Review it before sharing. For other agents, consult [Vercel's Skills CLI](https://github.com/vercel-labs/skills) for supported targets.
@@ -31,7 +31,7 @@ Keep required branch rules in CI. If an agent misses a skill, invoke it explicit
 
 ## Update or remove
 
-Update the source checkout, review changes and rerun the same `add` command. In our local-path trial, `skills update` skipped the source. Reinstalling with `add` refreshed the changed file.
+Review upstream changes and rerun the same `add` command. For a local install, update the source checkout first. In our local-path trial, `skills update` skipped the source. Reinstalling with `add` refreshed the changed file.
 
 Run removal from the consumer repository, naming only the skills you installed.
 

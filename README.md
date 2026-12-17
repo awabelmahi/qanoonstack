@@ -4,6 +4,16 @@ Hand a GitHub issue to a coding agent. Pick it up in a fresh session with the br
 
 Use **four [Agent Skills](docs/skills.md)** with your existing tools, or add the **[local runner](docs/runner.md)** to process a queue while you’re away. The runner gives each issue its own Git worktree, sends failed checks back to the worker and stops at a local candidate for review.
 
+## Install the skills
+
+Run this in the project where you want to use Patchbaton. Choose your agent and the skills you want to install.
+
+```sh
+npx skills add awabelmahi/patchbaton
+```
+
+For all four skills in Codex, [use the project install](#bring-the-skills-to-your-project). The CLI is optional.
+
 ## See a bad fix get caught
 
 From a checkout of Patchbaton, with Git and Node.js 22.16 or later, run
@@ -24,10 +34,10 @@ npx --offline --yes --package="/absolute/path/to/patchbaton-0.2.0.tgz" patchbato
 
 ## Bring the skills to your project
 
-From the project you want to work on, replace the path with your Patchbaton checkout. Review any existing skills with the same names before installation.
+From the project you want to work on, install all four skills for Codex. Review any existing skills with the same names before installation.
 
 ```sh
-npx --yes skills@1.11.0 add "/path/to/patchbaton" -p -a codex -s '*' -y
+npx --yes skills@1.11.0 add awabelmahi/patchbaton -p -a codex -s '*' -y
 ```
 
 Open a new session and try one of these prompts with your own issue numbers.
