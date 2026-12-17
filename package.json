@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": { "patchbaton": "bin/patchbaton.mjs" },
-  "files": ["bin", "lib", "skills", "docs", "examples", "LICENSE", "SECURITY.md"],
+  "files": ["bin", "lib", "skills", "docs", "examples", "test", "LICENSE", "SECURITY.md", "CONTRIBUTING.md"],
   "engines": { "node": ">=22.16" },
   "scripts": {
     "test": "node --test",

@@ -4,6 +4,35 @@ Use a trusted checkout with at least one commit. A running `watch` command owns 
 
 ## Give a worker one issue
 
+Run `patchbaton init --apply` and edit the two files it prints. They live under the Git common directory, outside the tracked tree. With `repo` omitted or null, tasks.json is a local queue. Each row needs a distinct positive integer id, a title and a body. Set `blocked` to true to hold an item.
+
+```json
+[
+  {
+    "id": 42,
+    "title": "Preserve shipment references",
+    "body": "Preserve every character in a nonempty shipment reference, including spaces and leading zeros. Retain input validation."
+  }
+]
+```
+
+For a trusted Node project with existing tests and an authenticated Codex CLI on PATH, a minimal config.json is
+
+```json
+{
+  "worker": ["@codex", "gpt-6.3-astra"],
+  "verify": ["node", "--test"],
+  "attempts": 2,
+  "cycles": 3
+}
+```
+
+Choose a meaningful acceptance command for your project. A test discovery command can succeed with zero tests. Prefer an explicit test path and an independent check outside the editable tree. Worktrees start with tracked files only. Put any required build setup in your own trusted wrapper.
+
+Omit the model argument to use your configured default. Codex usage counts against your account. The adapter calls `codex exec` with an ephemeral session and workspace-write access, asks for a list of edits and commits locally only when the list matches the unstaged and untracked files exactly. A mismatch leaves the worktree for inspection. A local commit requires a configured Git author. On Windows use the npm-installed Codex CLI or codex.exe. Test one issue with `patchbaton run 42` before enabling watch.
+
+## Bring your own worker
+
 Run `patchbaton init` to preview file locations, then `patchbaton init --apply` to create missing files. Keep these local files under the common Git directory. For example, a configuration for an existing noninteractive worker and a project with Node tests could look like this.
 
 ```json
@@ -44,5 +73,9 @@ On failure the next attempt in the same batch receives a diagnostic and up to th
 - A stale record needs investigation. Commit or safely preserve uncommitted edits before retrying. If the base moved, integrate it in the issue branch after review. The runner never resets or force-pushes a branch. Fetch current remote refs yourself when using a remote-tracking base.
 - An exclusive `14.lock` containing the dispatcher's PID prevents duplicate local execution. After a host crash, confirm the dispatcher and its workers are gone and inspect the Git worktree before removing that specific orphaned lock. A new run can then resume. Do not break a live lock.
 - Press Ctrl+C to stop claiming work and request termination of active processes. Shutdown is best effort. Workers should wait for their children and avoid detached background processes.
+
+Watch reads configuration once at startup and rereads the queue each cycle and before work attempts. Restart it after editing settings. The default is a 60-second pause between batches with no cycle limit. Three consecutive polling errors stop the process. Monitor the newline-delimited JSON on stdout and errors on stderr. A failed, stale or busy result gives a nonzero exit on a single run. A skipped blocker only fails a run when selected individually. A verified result can be reused without rerunning commands. For changed acceptance logic version the verifier command.
+
+To retire the runner, stop the process and preserve any needed commits. Inspect `git worktree list` and remove only reviewed, clean task worktrees with `git worktree remove <path>`. Branches remain available. Archive the printed settings and records privately. Skill removal is separate.
 
 A worktree shares Git state and the host account's privileges. It provides separate files, not a security boundary. Run untrusted changes in isolated infrastructure. Use a single dispatcher per clone to enforce a shared concurrency budget. Independent clones do not share locks. Assign disjoint work before running multiple machines. Local verification alone does not authorize a merge or deployment.

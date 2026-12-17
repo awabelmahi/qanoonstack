@@ -13,6 +13,7 @@ export function fixture() {
   mkdirSync(root)
   const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim()
   git('init','-b','trunk')
+  git('config','core.autocrlf','false')
   git('config','user.name','Patchbaton Example')
   git('config','user.email','demo@example.invalid')
   git('config','commit.gpgsign','false')
