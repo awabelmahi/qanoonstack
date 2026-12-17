@@ -76,8 +76,26 @@ test('exhausted attempts stop, a changed verifier rechecks the candidate, an edi
   const [checked] = await run(root, [task], { worker, verify: pass })
   assert.equal(checked.head, bad.head)
   assert.equal(checked.state, 'verified')
+  // Simulate a dead supervisor after committing but before its last check returned.
+  const checkpoint=join(root,'.git','patchbaton','21.json')
+  writeFileSync(checkpoint,JSON.stringify({...checked,state:'running',phase:'verify'}))
+  const [resumed]=await run(root,[task],{worker,verify:pass,attempts:1})
+  assert.equal(resumed.state,'verified')
+  assert.equal(resumed.head,checked.head)
+  assert.equal(resumed.attempts,1)
+  const dirty=join(checked.workspace,'draft')
+  writeFileSync(dirty,'keep')
+  assert.equal((await run(root,[{...task,revision:'b'}],{worker,verify:pass}))[0].state,'stale')
+  rmSync(dirty)
   const [revised] = await run(root, [{ ...task, revision: 'b' }], { worker, verify: pass })
   assert.notEqual(revised.head, checked.head)
+})
+
+test('withdrawn work cannot start a worker after queue discovery',async t=>{
+  const root=repo(t)
+  const [r]=await run(root,[task],{...config,eligible:async()=>false})
+  assert.equal(r.state,'stale')
+  assert.equal(git(r.workspace,'rev-parse','HEAD'),r.base)
 })
 
 test('foreign branches, absent commands, timeouts and changes made by a verifier cannot turn green', async t => {

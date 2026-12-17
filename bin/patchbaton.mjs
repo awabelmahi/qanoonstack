@@ -10,7 +10,7 @@ const help = `Patchbaton · Run from a trusted Git checkout
   init [--apply]   Preview or create private settings and an empty local queue
   queue            Read current assignments
   run [issue]      Process one snapshot, optionally just one issue
-  watch            Poll until interrupted or the configured cycle limit
+  watch            Poll with startup settings until interrupted or cycles reached
   status           Check records against the local checkout and live queue
   handoff <issue>  Print a Markdown checkpoint for review
   propose <issue>  Push a verified branch and open or reuse its GitHub PR
@@ -50,7 +50,8 @@ async function main([action,arg,...extra]) {
     if (arg && arg!=='--apply') throw Error(help)
     return print(await init(paths, arg==='--apply'))
   }
-  const id = action==='run' && arg || ['checks','handoff','propose'].includes(action) ? number(arg) : null
+  const needsId = (action==='run' && arg) || ['checks','handoff','propose'].includes(action)
+  const id = needsId ? number(arg) : null
   const config = validate({...defaults,...await jsonFile(paths.file)},['run','watch','propose'].includes(action))
   if (config.worker[0]==='@codex') {
     config.worker=[process.execPath,fileURLToPath(new URL('../lib/codex.mjs',import.meta.url)),...config.worker.slice(1)]
@@ -80,7 +81,9 @@ async function main([action,arg,...extra]) {
       const rows=await queue(paths,config)
       const selected=id ? rows.filter(t=>t.id===id) : rows
       if (id && !selected.length) throw Error('No ready issue #'+id)
-      const records=await run(paths.root,selected,{...config,signal})
+      const eligible=async task=>(await queue(paths,config)).some(t=>
+        t.id===task.id && !t.blocked && t.revision===task.revision)
+      const records=await run(paths.root,selected,{...config,signal,eligible})
       const live=config.repo || records.length ? await queue(paths,config) : rows
       const results=reconcile(records,live)
       print({at:new Date().toISOString(),cycle:i,results})

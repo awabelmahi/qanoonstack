@@ -35,7 +35,9 @@ test('initialization leaves existing files and settings alone',t=>{
 })
 test('bounded watch corrects once, fresh process detects edited and retired tasks',t=>{
   const {call,queue,git}=setup(t)
+  writeFileSync(queue,JSON.stringify([task,{...task,id:43,blocked:true}]))
   const cycles=call('watch').trim().split('\n').map(s=>JSON.parse(s))
+  assert.equal(cycles[0].results[1].state,'blocked')
   assert.equal(cycles.length,2)
   const [r]=cycles[0].results
   assert.equal(r.state,'verified')
